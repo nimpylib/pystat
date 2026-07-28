@@ -125,7 +125,7 @@ definition are defined on these versions of macOS.]#
 #const stat_filemode_doc = "Convert a file's mode to a string of the form '-rwxrwxrwx'"
 
 when DW:
-  import ../os_impl/util/mywinlean
+  import ./private/mywinlean
   template exp(name) =
     export name
   template impExp(name) =

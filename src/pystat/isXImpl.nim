@@ -3,9 +3,9 @@
 import ./[types, defines]
 
 const Js = defined(js)
-when Js:
-  import std/macros
+when Js or DW:
   import ./consts
+  import std/macros
   macro S_IS2S_IF(id): untyped =
     var s = id.strVal
     s = s.substr(4, s.high)
@@ -19,10 +19,12 @@ proc int_AsMode_t*(value: int): Mode =
     return Mode.high
   result = Mode(value)
 
+template impChkV(name) =
+  proc `name`*(mode: Mode): bool =
+    (mode.cint and S_IFMT_val) == S_IS2S_IF name
 template impChk(name) =
   when Js:
-    proc `name`*(mode: Mode): bool =
-      (mode.cint and S_IFMT_val) == S_IS2S_IF name
+    impChkV(name)
   else:
     proc `c name`(mode: Mode): cint{.importc: astToStr(name), header: SYS_STAT_H.}
     template `name`*(mode: Mode): bool = `c name`(mode) != 0
@@ -33,8 +35,12 @@ impChk S_ISREG
 
 impChk S_ISBLK
 impChk S_ISFIFO
-impChk S_ISLNK
-impChk S_ISSOCK
+when defined(windows):
+  impChkV S_ISLNK
+  impChkV S_ISSOCK
+else:
+  impChk  S_ISLNK
+  impChk  S_ISSOCK
 
 
 template S_ISDOOR*(mode: Mode): bool = false
