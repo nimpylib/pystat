@@ -2,11 +2,15 @@
 import std/winlean except DWORD, ULONG, HANDLE
 export winlean except DWORD, ULONG, HANDLE,
   INVALID_HANDLE_VALUE,
+  FILETIME,
   OPEN_EXISTING, FILE_SHARE_READ, FILE_SHARE_WRITE,
   FILE_FLAG_OPEN_REPARSE_POINT, FILE_ATTRIBUTE_DIRECTORY,
   FILE_ATTRIBUTE_READONLY, FILE_ATTRIBUTE_REPARSE_POINT,
   BY_HANDLE_FILE_INFORMATION, INVALID_FILE_ATTRIBUTES,
   FILE_FLAG_BACKUP_SEMANTICS
+{.pragma: WinNt, header: "<Windows.h>".}  # <WinNT.h> cannot be used alone
+{.pragma: WinBase, header: "<Windows.h>".}
+{.pragma: MinWinBase, header: "<Windows.h>".}  # <minwinbase.h> cause err if mingw64.
 
 type
   BOOL* = enum
@@ -22,7 +26,7 @@ type
   ULONG* = uint32
   DWORD* = uint32
   WORD* = uint16
-  LARGE_INTEGER*{.pure, importc, header: "<winnt.h>".} = object
+  LARGE_INTEGER*{.pure, importc, WinNT.} = object
     ##[ We simplify the definition of LARGE_INTEGER, which is defined as:
 
 - DWORD is uint32
@@ -44,13 +48,18 @@ typedef union _LARGE_INTEGER {
 ```
 ]##
     QuadPart*: int64
-  FILE_BASIC_INFO*{.pure, importc, header: "<winbase.h>".} = object
+  FILE_BASIC_INFO*{.pure, importc, WinBase.} = object
     CreationTime*, LastAccessTime*, LastWriteTime*, ChangeTime*: LARGE_INTEGER
     FileAttributes*: DWORD
 
-  FILE_ID_128*{.pure, importc, header: "<winnt.h>".} = object
+  FILE_ID_128*{.pure, importc, WinNT.} = object
     Identifier*: array[16, BYTE]
-  FILE_ID_INFO*{.pure, importc, header: "<winbase.h>".} = object
+
+when defined(gcc):  # mingw64
+  # ref https://github.com/mstorsjo/llvm-mingw/issues/453
+  {.passC: "-D_WIN32_WINNT=0x0602".}
+type
+  FILE_ID_INFO*{.pure, importc, WinBase.} = object
     VolumeSerialNumber*: uint64
     FileId*: FILE_ID_128
 
@@ -62,6 +71,9 @@ typedef union _LARGE_INTEGER {
     # ...
 
   WCHAR* = uint16
+  FILETIME*{.importc, MinWinBase.} = object
+    dwLowDateTime*: DWORD
+    dwHighDateTime*: DWORD
 
   WIN32_FIND_DATAW*{.importc, header: "<Windows.h>" # MinGW error if using <minwinbase.h>
   .} = object
@@ -91,7 +103,7 @@ typedef union _LARGE_INTEGER {
     nFileIndexHigh*: DWORD
     nFileIndexLow*: DWORD
 
-  FILE_ATTRIBUTE_TAG_INFO*{.importc, header: "<winbase.h>".} = object
+  FILE_ATTRIBUTE_TAG_INFO*{.importc, WinBase.} = object
     FileAttributes*, ReparseTag*: DWORD
 const
   NULL* = cast[pointer](0)
@@ -162,12 +174,12 @@ const
   IO_REPARSE_TAG_MOUNT_POINT* = cast[DWORD](0xA0000003)
 
 let
-  INVALID_FILE_ATTRIBUTES*{.importc, header: "<WinNT.h>".}: DWORD
+  INVALID_FILE_ATTRIBUTES*{.importc, WinNT.}: DWORD
 
 proc GetFileAttributesW*(lpFileName: LPCWSTR): DWORD {.
-    stdcall, header: "<WinNT.h>", importc.}
+    stdcall, WinNT, importc.}
 proc SetFileAttributesW*(lsFileName: LPCWSTR, attr: DWORD): WINBOOL {.
-    stdcall, header: "<WinNT.h>", importc.}
+    stdcall, WinNT, importc.}
 
 proc GetFileType*(h: Handle): DWORD{.importc, header: "<fileapi.h>".}
 
@@ -176,7 +188,7 @@ proc GetFileInformationByHandle*(hfile: Handle,
     stdcall, header: "<fileapi.h>", importc.}
 proc GetFileInformationByHandleEx*(
   hfile: Handle, infoClass: FILE_INFO_BY_HANDLE_CLASS, lpBuffer: pointer, dwBufferSize: DWORD
-): BOOL {.importc, header: "<winbase.h>".}
+): BOOL {.importc, WinBase.}
 
 proc GetFileInformationByHandleEx*[T](
   hfile: Handle, infoClass: FILE_INFO_BY_HANDLE_CLASS, lpBuffer: var T
@@ -214,7 +226,7 @@ proc CreateFileW*(
 
 
 proc IsReparseTagNameSurrogate*(tag: DWORD): BOOL {.
-    importc, header: "<winnt.h>".}
+    importc, WinNT.}
 
 proc FindClose*(hFindFile: Handle): BOOL{.discardable,
   importc, header: "<fileapi.h>".}
