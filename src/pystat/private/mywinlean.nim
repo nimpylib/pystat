@@ -8,9 +8,10 @@ export winlean except DWORD, ULONG, HANDLE,
   FILE_ATTRIBUTE_READONLY, FILE_ATTRIBUTE_REPARSE_POINT,
   BY_HANDLE_FILE_INFORMATION, INVALID_FILE_ATTRIBUTES,
   FILE_FLAG_BACKUP_SEMANTICS
-{.pragma: WinNt, header: "<Windows.h>".}  # <WinNT.h> cannot be used alone
-{.pragma: WinBase, header: "<Windows.h>".}
-{.pragma: MinWinBase, header: "<Windows.h>".}  # <minwinbase.h> cause err if mingw64.
+{.pragma: WindowsH, header: "<Windows.h>".}  # <WinNT.h> cannot be used alone
+{.pragma: WinNt, WindowsH.}  # <WinNT.h> cannot be used alone
+{.pragma: WinBase, WindowsH.}
+{.pragma: MinWinBase, WindowsH.}  # <minwinbase.h> cause err if mingw64.
 
 type
   BOOL* = enum
@@ -23,8 +24,8 @@ template `!`*(b: BOOL): bool = b == FALSE
 
 type
   LPCWSTR* = WideCString
-  ULONG* = uint32
-  DWORD* = uint32
+  DWORD*{.importc, WindowsH.} = uint32
+  ULONG* = DWORD
   WORD* = uint16
   LARGE_INTEGER*{.pure, importc, WinNT.} = object
     ##[ We simplify the definition of LARGE_INTEGER, which is defined as:
